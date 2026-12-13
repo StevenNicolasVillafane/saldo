@@ -38,3 +38,29 @@ create policy "mis deudas" on public.debts for all to authenticated
   with check (user_id = (select auth.uid()));
 
 revoke all on public.expenses, public.debts from anon;
+
+-- Registro con usuario y contraseña sin confirmación por mail (la app usa un mail interno usuario@usuarios.saldo.app).
+create or replace function public.register_user(p_username text, p_password text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_username text := lower(trim(p_username));
+  v_email text;
+  v_id uuid := gen_random_uuid();
+begin
+  if v_username !~ '^[a-z0-9._-]{3,24}$' then raise exception 'Usuario inválido' using errcode = '22023'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'Contraseña muy corta' using errcode = '22023'; end if;
+  v_email := v_username || '@usuarios.saldo.app';
+  if exists (select 1 from auth.users where email = v_email) then raise exception 'Usuario ya existe' using errcode = '23505'; end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+    email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    extensions.crypt(p_password, extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('username', v_username), now(), now(), '', '', '', '', '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true, 'username', v_username),
+    'email', now(), now(), now());
+end; $$;
+revoke all on function public.register_user(text, text) from public;
+grant execute on function public.register_user(text, text) to anon, authenticated;
