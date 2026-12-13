@@ -154,9 +154,11 @@ function renderAuth(mode = 'login') {
         const { error } = await sb.auth.signInWithPassword({ email: toEmail(u), password: p });
         if (error) throw error;
       } else {
-        const { data, error } = await sb.auth.signUp({ email: toEmail(u), password: p, options: { data: { username: u } } });
+        // Registro directo (sin mail de confirmación) y entrada automática
+        const reg = await sb.rpc('register_user', { p_username: u, p_password: p });
+        if (reg.error) throw new Error(/existe/i.test(reg.error.message) ? 'already exists' : reg.error.message);
+        const { error } = await sb.auth.signInWithPassword({ email: toEmail(u), password: p });
         if (error) throw error;
-        if (!data.session) throw new Error('Email not confirmed');
       }
     } catch (e) {
       $err.textContent = authErr(e);

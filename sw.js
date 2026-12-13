@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra rápido. Los datos siempre vienen de Supabase.
-const CACHE = 'saldo-v1';
+const CACHE = 'saldo-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
